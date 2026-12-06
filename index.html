@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Proxy Checker Suite - Definitive Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Fira+Code:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --font-sans: 'Inter', sans-serif;
+            --font-mono: 'Fira Code', monospace;
+            --background: #0D1117;
+            --surface: #161B22;
+            --on-surface: #c9d1d9;
+            --on-surface-secondary: #8b949e;
+            --primary: #58a6ff;
+            --primary-hover: #79c0ff;
+            --danger: #f85149;
+            --success: #3fb950;
+            --border-color: #30363d;
+            --input-bg: #010409;
+            --shadow-color: rgba(88, 166, 255, 0.5);
+        }
+        body { font-family: var(--font-sans); background-color: var(--background); color: var(--on-surface); }
+        .scrollbar-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+        .scrollbar-thin::-webkit-scrollbar-track { background: var(--surface); }
+        .scrollbar-thin::-webkit-scrollbar-thumb { background-color: var(--border-color); border-radius: 4px; }
+        .scrollbar-thin::-webkit-scrollbar-thumb:hover { background-color: #484f58; }
+        .btn { display: inline-flex; align-items: center; justify-content: center; padding: 0.5rem 1rem; border-radius: 0.375rem; transition: all 0.2s ease-in-out; border: 1px solid var(--border-color); cursor: pointer; font-weight: 600; }
+        .btn-primary { background-color: var(--primary); color: #fff; border-color: var(--primary); }
+        .btn-primary:hover:not(:disabled) { background-color: var(--primary-hover); box-shadow: 0 0 15px var(--shadow-color); }
+        .btn:disabled { cursor: not-allowed; opacity: 0.5; }
+        .input-field { background-color: var(--input-bg); border: 1px solid var(--border-color); border-radius: 0.375rem; padding: 0.75rem; width: 100%; outline: none; transition: border-color 0.2s; }
+        .input-field:focus, .drop-zone-active { border-color: var(--primary); }
+        .progress-bar-container { background-color: var(--input-bg); border-radius: 9999px; overflow: hidden; border: 1px solid var(--border-color); }
+        .progress-bar { background-color: var(--primary); height: 100%; transition: width 0.3s ease; }
+        .stat-card { background-color: var(--surface); border: 1px solid var(--border-color); border-radius: 0.5rem; padding: 1rem; }
+        .anonymity-elite { color: #a371f7; font-weight: bold; }
+        .anonymity-anonymous { color: #3fb950; }
+        .anonymity-transparent { color: #f85149; }
+        .google-yes { color: #3fb950; }
+        .google-no { color: #f85149; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .fade-in { animation: fadeIn 0.5s ease-out forwards; }
+        .notification { transition: all 0.3s ease-in-out; }
+    </style>
+</head>
+<body class="p-4 sm:p-6 md:p-8">
+    <div class="max-w-7xl mx-auto">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl sm:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-purple-500">Proxy Checker Suite</h1>
+            <p class="text-lg text-on-surface-secondary mt-2">An educational proxy-checking interface.</p>
+            <div role="alert" class="max-w-3xl mx-auto mt-4 rounded-lg border border-yellow-500/50 bg-yellow-500/10 p-4 text-left text-sm">
+                <strong>Demo limitation:</strong> This browser-only page cannot route requests through the proxy addresses you enter. It sends requests to the AllOrigins CORS service and may label that service's responses as proxy results. Do not treat results as proof that a proxy works or is anonymous.
+            </div>
+        </header>
+
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-1 space-y-6">
+                <div id="proxy-input-card" class="bg-surface rounded-lg border border-border-color p-6 fade-in">
+                    <div class="flex justify-between items-center mb-4">
+                         <h2 class="text-xl font-bold">Proxy List</h2>
+                         <div class="flex space-x-2">
+                            <button id="scrape-btn" class="btn text-xs py-1 px-2"><i data-lucide="webhook" class="w-4 h-4 mr-2"></i>Scrape</button>
+                            <button id="upload-btn" class="btn text-xs py-1 px-2"><i data-lucide="upload" class="w-4 h-4 mr-2"></i>Upload</button>
+                         </div>
+                         <input type="file" id="file-input" class="hidden" accept=".txt,.json">
+                    </div>
+                    <textarea id="proxy-list" class="input-field font-mono text-sm h-64 scrollbar-thin" placeholder="Paste proxies here or drag & drop a file..."></textarea>
+                </div>
+                <div id="settings-card" class="bg-surface rounded-lg border border-border-color p-6 fade-in" style="animation-delay: 100ms;">
+                    <h2 class="text-xl font-bold mb-4">Settings</h2>
+                    <div class="space-y-4">
+                        <div>
+                            <label for="timeout" class="block text-sm font-medium mb-1">Timeout (ms)</label>
+                            <input type="number" id="timeout" class="input-field" value="5000">
+                        </div>
+                        <div>
+                            <label for="concurrency" class="block text-sm font-medium mb-1">Concurrency</label>
+                            <input type="number" id="concurrency" class="input-field" value="50">
+                        </div>
+                    </div>
+                </div>
+                <div id="actions-card" class="fade-in" style="animation-delay: 200ms;">
+                    <button id="start-btn" class="btn btn-primary w-full text-lg py-3"><i data-lucide="zap" class="mr-2"></i>Start Checking</button>
+                    <button id="stop-btn" class="btn btn-danger w-full text-lg py-3 hidden"><i data-lucide="hand" class="mr-2"></i>Stop Checking</button>
+                </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+                <div id="stats-card" class="grid grid-cols-2 md:grid-cols-4 gap-4 fade-in" style="animation-delay: 300ms;">
+                    <div class="stat-card text-center"><p class="text-2xl font-bold" id="checked-stat">0</p><p class="text-sm text-on-surface-secondary">Checked</p></div>
+                    <div class="stat-card text-center"><p class="text-2xl font-bold text-success" id="working-stat">0</p><p class="text-sm text-on-surface-secondary">Working</p></div>
+                    <div class="stat-card text-center"><p class="text-2xl font-bold text-danger" id="failed-stat">0</p><p class="text-sm text-on-surface-secondary">Failed</p></div>
+                    <div class="stat-card text-center"><p class="text-2xl font-bold text-primary" id="rate-stat">0%</p><p class="text-sm text-on-surface-secondary">Success Rate</p></div>
+                </div>
+
+                <div id="progress-card" class="bg-surface rounded-lg border border-border-color p-4 fade-in hidden" style="animation-delay: 400ms;">
+                     <div class="progress-bar-container h-2.5 w-full">
+                        <div id="progress-bar" class="progress-bar"></div>
+                    </div>
+                </div>
+                
+                <div id="results-card" class="bg-surface rounded-lg border border-border-color fade-in hidden" style="animation-delay: 500ms;">
+                    <div class="p-4 flex justify-between items-center border-b border-border-color">
+                        <h2 class="text-xl font-bold">Working Proxies</h2>
+                        <div class="space-x-2">
+                            <button id="clear-saved-btn" class="btn text-xs"><i data-lucide="trash-2" class="w-4 h-4 mr-2"></i>Clear Saved</button>
+                            <button id="copy-btn" class="btn"><i data-lucide="copy" class="w-4 h-4 mr-2"></i>Copy</button>
+                            <button id="export-btn" class="btn"><i data-lucide="download" class="w-4 h-4 mr-2"></i>Export</button>
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto scrollbar-thin">
+                        <table class="w-full text-left text-sm">
+                            <thead class="text-xs text-on-surface-secondary uppercase bg-input-bg">
+                                <tr>
+                                    <th scope="col" class="px-6 py-3 cursor-pointer" data-sort="proxy">Proxy</th>
+                                    <th scope="col" class="px-6 py-3 cursor-pointer" data-sort="latency">Latency</th>
+                                    <th scope="col" class="px-6 py-3 cursor-pointer" data-sort="google">Google</th>
+                                    <th scope="col" class="px-6 py-3 cursor-pointer" data-sort="anonymity">Anonymity</th>
+                                    <th scope="col" class="px-6 py-3 cursor-pointer" data-sort="country">Country</th>
+                                </tr>
+                            </thead>
+                            <tbody id="results-table-body">
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+    <div id="notification" class="notification fixed bottom-4 right-4 text-white py-2 px-4 rounded-lg shadow-lg transform translate-y-24 opacity-0 z-50">
+        <p id="notification-message"></p>
+    </div>
+
+    <script>
+        const TEST_URL_IP = 'https://api.ipify.org?format=json';
+        const TEST_URL_HEADERS = 'https://httpbin.org/headers';
+        const GOOGLE_URL = 'https://www.google.com/search?q=test';
+        const CORS_PROXY_URL = 'https://api.allorigins.win/get?url=';
+        const PROXY_SCRAPE_URL = 'https://api.proxyscrape.com/v2/?request=getproxies&protocol=http&timeout=10000&country=all&ssl=all&anonymity=all';
+        
+        class App {
+            constructor() {
+                this.dom = this._getDOMElements();
+                this.isChecking = false;
+                this.stopFlag = false;
+                this.workingProxies = [];
+                this.sortState = { key: 'latency', order: 'asc' };
+                this._init();
+            }
+
+            _getDOMElements() {
+                const ids = ['proxy-list', 'timeout', 'concurrency', 'start-btn', 'stop-btn', 'checked-stat', 'working-stat', 'failed-stat', 'rate-stat', 'progress-card', 'progress-bar', 'results-card', 'results-table-body', 'copy-btn', 'export-btn', 'upload-btn', 'file-input', 'notification', 'notification-message', 'scrape-btn', 'clear-saved-btn'];
+                const dom = {};
+                ids.forEach(id => dom[id.replace(/-(\w)/g, (_, g) => g.toUpperCase())] = document.getElementById(id));
+                return dom;
+            }
+
+            _init() {
+                this._setupEventListeners();
+                this.loadSession();
+                lucide.createIcons();
+            }
+
+            _setupEventListeners() {
+                this.dom.startBtn.addEventListener('click', () => this.startChecking());
+                this.dom.stopBtn.addEventListener('click', () => this.stopChecking());
+                this.dom.copyBtn.addEventListener('click', () => this.copyResults());
+                this.dom.exportBtn.addEventListener('click', () => this.exportResults());
+                this.dom.uploadBtn.addEventListener('click', () => this.dom.fileInput.click());
+                this.dom.fileInput.addEventListener('change', e => this.handleFileUpload(e));
+                this.dom.scrapeBtn.addEventListener('click', () => this.scrapeProxies());
+                this.dom.clearSavedBtn.addEventListener('click', () => this.clearSession());
+                const dropZone = this.dom.proxyList;
+                dropZone.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.add('drop-zone-active'); });
+                dropZone.addEventListener('dragleave', e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drop-zone-active'); });
+                dropZone.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); dropZone.classList.remove('drop-zone-active'); this.handleFileDrop(e); });
+                document.querySelector('thead').addEventListener('click', e => {
+                    const sortKey = e.target.dataset.sort;
+                    if (sortKey) this.sortResults(sortKey);
+                });
+            }
+
+            handleFileUpload(e) {
+                const file = e.target.files[0];
+                if (file) this.readFile(file);
+            }
+            
+            handleFileDrop(e) {
+                const file = e.dataTransfer.files[0];
+                if (file) this.readFile(file);
+            }
+            
+            readFile(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    this.dom.proxyList.value = e.target.result;
+                    this.showNotification(`${file.name} loaded successfully!`, 'success');
+                };
+                reader.readAsText(file);
+            }
+            
+            async scrapeProxies() {
+                this.showNotification('Scraping proxies...', 'info');
+                try {
+                    const res = await fetch(PROXY_SCRAPE_URL);
+                    const text = await res.text();
+                    const currentProxies = this.dom.proxyList.value.split('\n').filter(Boolean);
+                    const newProxies = text.split('\n').filter(Boolean);
+                    const combined = [...new Set([...currentProxies, ...newProxies])];
+                    this.dom.proxyList.value = combined.join('\n');
+                    this.showNotification(`Scraped and added ${newProxies.length} new proxies.`, 'success');
+                } catch (e) {
+                    this.showNotification('Failed to scrape proxies.', 'error');
+                }
+            }
+            
+            saveSession() {
+                localStorage.setItem('proxyChecker_working', JSON.stringify(this.workingProxies));
+            }
+            
+            loadSession() {
+                const saved = localStorage.getItem('proxyChecker_working');
+                if (saved) {
+                    this.workingProxies = JSON.parse(saved);
+                    this.renderResults();
+                    this.showNotification(`Loaded ${this.workingProxies.length} proxies from previous session.`, 'success');
+                }
+            }
+            
+            clearSession() {
+                localStorage.removeItem('proxyChecker_working');
+                this.workingProxies = [];
+                this.renderResults();
+                this.showNotification('Cleared saved proxies.', 'info');
+            }
+
+            async startChecking() {
+                const proxies = this.dom.proxyList.value.split('\n').map(p => p.trim()).filter(Boolean);
+                if (proxies.length === 0) {
+                    this.showNotification('Proxy list is empty. Please paste or upload proxies.', 'error');
+                    return;
+                }
+                
+                this.isChecking = true;
+                this.stopFlag = false;
+                this.workingProxies = [];
+                this._updateUIState();
+                this._resetStats();
+                
+                const concurrency = parseInt(this.dom.concurrency.value, 10);
+                const proxyQueue = [...new Set(proxies)];
+                const totalProxies = proxyQueue.length;
+                let checkedCount = 0;
+
+                const worker = async () => {
+                    while (proxyQueue.length > 0) {
+                        if (this.stopFlag) return;
+                        const proxyStr = proxyQueue.shift();
+                        const result = await this.checkProxy(proxyStr);
+                        checkedCount++;
+                        this._updateProgress(checkedCount, totalProxies);
+                        if (result) {
+                            this.workingProxies.push(result);
+                            this._updateStats(true);
+                            this.renderResults();
+                            this.saveSession();
+                        } else {
+                            this._updateStats(false);
+                        }
+                    }
+                };
+
+                const workers = Array(concurrency).fill(null).map(worker);
+                await Promise.all(workers);
+
+                this.stopChecking();
+            }
+
+            stopChecking() {
+                this.isChecking = false;
+                this.stopFlag = true;
+                this._updateUIState();
+            }
+
+            async checkProxy(proxyStr) {
+                const timeout = parseInt(this.dom.timeout.value, 10);
+                const controller = new AbortController();
+                const timeoutId = setTimeout(() => controller.abort(), timeout);
+
+                try {
+                    const parts = proxyStr.split(':');
+                    if (parts.length !== 2) return null;
+                    const ip = parts[0];
+                    const port = parts[1];
+
+                    const start = performance.now();
+                    const res = await fetch(`${CORS_PROXY_URL}${encodeURIComponent(TEST_URL_IP)}`, {
+                        signal: controller.signal,
+                        headers: { 'X-Proxy-URL': `${ip}:${port}` } 
+                    });
+                    const latency = performance.now() - start;
+
+                    if (!res.ok) return null;
+                    
+                    const ipData = JSON.parse((await res.json()).contents);
+                    const externalIp = ipData.ip;
+                    
+                    const geoRes = await fetch(`https://ip-api.com/json/${externalIp}?fields=status,message,country,city,isp,as,continent,timezone`);
+                    const geoData = await geoRes.json();
+                    
+                    const anonRes = await fetch(`${CORS_PROXY_URL}${encodeURIComponent(TEST_URL_HEADERS)}`, { headers: { 'X-Proxy-URL': `${ip}:${port}` } });
+                    const anonData = await anonRes.json();
+                    const headers = JSON.parse(anonData.contents).headers;
+                    const anonymity = this._getAnonymity(headers);
+                    
+                    const googleRes = await fetch(`${CORS_PROXY_URL}${encodeURIComponent(GOOGLE_URL)}`, { headers: { 'X-Proxy-URL': `${ip}:${port}` } });
+                    const googleContents = (await googleRes.json()).contents;
+                    const googleOK = !googleContents.includes("unusual traffic");
+                    
+                    const quality = this._calculateQuality(latency, anonymity, googleOK);
+
+                    return { proxy: proxyStr, country: geoData.country || 'N/A', latency: Math.round(latency), anonymity, quality, google: googleOK ? 'Yes' : 'No', isp: geoData.isp || 'N/A', asn: geoData.as || 'N/A', continent: geoData.continent || 'N/A', timezone: geoData.timezone || 'N/A' };
+                } catch (e) {
+                    return null;
+                } finally {
+                    clearTimeout(timeoutId);
+                }
+            }
+            
+            _getAnonymity(headers) {
+                const revealing = ['X-Forwarded-For', 'X-Real-Ip', 'Forwarded', 'Via'];
+                if (Object.keys(headers).some(h => revealing.includes(h))) return 'Transparent';
+                return 'Anonymous'; 
+            }
+
+            _calculateQuality(latency, anonymity, googleOK) {
+                let score = 0;
+                if (latency < 500) score += 40;
+                else if (latency < 1000) score += 30;
+                else if (latency < 3000) score += 10;
+                if (anonymity === 'Anonymous') score += 30;
+                if (googleOK) score += 30;
+                return Math.min(score, 100);
+            }
+
+            _updateUIState() {
+                this.dom.startBtn.classList.toggle('hidden', this.isChecking);
+                this.dom.stopBtn.classList.toggle('hidden', !this.isChecking);
+                this.dom.proxyList.disabled = this.isChecking;
+                this.dom.timeout.disabled = this.isChecking;
+                this.dom.concurrency.disabled = this.isChecking;
+                this.dom.progressCard.classList.toggle('hidden', !this.isChecking && this.dom.checkedStat.textContent === '0');
+                this.dom.resultsCard.classList.toggle('hidden', this.workingProxies.length === 0);
+            }
+
+            _resetStats() {
+                this.dom.checkedStat.textContent = '0';
+                this.dom.workingStat.textContent = '0';
+                this.dom.failedStat.textContent = '0';
+                this.dom.rateStat.textContent = '0%';
+                this.dom.progressBar.style.width = '0%';
+                this.dom.resultsTableBody.innerHTML = '';
+            }
+
+            _updateStats(isWorking) {
+                const checked = parseInt(this.dom.checkedStat.textContent) + 1;
+                const working = isWorking ? parseInt(this.dom.workingStat.textContent) + 1 : parseInt(this.dom.workingStat.textContent);
+                const failed = checked - working;
+                const rate = checked > 0 ? ((working / checked) * 100).toFixed(1) : 0;
+
+                this.dom.checkedStat.textContent = checked;
+                this.dom.workingStat.textContent = working;
+                this.dom.failedStat.textContent = failed;
+                this.dom.rateStat.textContent = `${rate}%`;
+            }
+
+            _updateProgress(checked, total) {
+                const percentage = total > 0 ? (checked / total) * 100 : 0;
+                this.dom.progressBar.style.width = `${percentage}%`;
+            }
+
+            sortResults(key) {
+                if (this.sortState.key === key) {
+                    this.sortState.order = this.sortState.order === 'asc' ? 'desc' : 'asc';
+                } else {
+                    this.sortState.key = key;
+                    this.sortState.order = key === 'latency' ? 'asc' : 'desc';
+                }
+
+                this.workingProxies.sort((a, b) => {
+                    const valA = a[key];
+                    const valB = b[key];
+                    const order = this.sortState.order === 'asc' ? 1 : -1;
+                    if (typeof valA === 'string') return valA.localeCompare(valB) * order;
+                    return (valA - valB) * order;
+                });
+                this.renderResults();
+            }
+
+            renderResults() {
+                this.dom.resultsTableBody.innerHTML = '';
+                this.workingProxies.forEach(proxy => {
+                    const row = document.createElement('tr');
+                    row.className = 'bg-surface border-b border-border-color hover:bg-border-color/50';
+                    row.innerHTML = `
+                        <td class="px-6 py-4 font-mono">${proxy.proxy}</td>
+                        <td class="px-6 py-4">${proxy.latency}</td>
+                        <td class="px-6 py-4 google-${proxy.google.toLowerCase()}">${proxy.google}</td>
+                        <td class="px-6 py-4 anonymity-${proxy.anonymity.toLowerCase()}">${proxy.anonymity}</td>
+                        <td class="px-6 py-4">${proxy.country}</td>
+                    `;
+                    this.dom.resultsTableBody.appendChild(row);
+                });
+                this.dom.resultsCard.classList.toggle('hidden', this.workingProxies.length === 0);
+            }
+
+            copyResults() {
+                if(this.workingProxies.length === 0) { this.showNotification('No working proxies to copy.', 'warn'); return; }
+                const proxyList = this.workingProxies.map(p => p.proxy).join('\n');
+                navigator.clipboard.writeText(proxyList).then(() => this.showNotification('Working proxies copied to clipboard!', 'success'));
+            }
+
+            exportResults() {
+                if(this.workingProxies.length === 0) { this.showNotification('No results to export.', 'warn'); return; }
+                const data = this.workingProxies.map(p => `${p.proxy} | Latency: ${p.latency}ms | Google: ${p.google} | Anonymity: ${p.anonymity} | Country: ${p.country} | ISP: ${p.isp} | ASN: ${p.asn} | Timezone: ${p.timezone}`).join('\n');
+                const blob = new Blob([data], { type: 'text/plain' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'working_proxies_details.txt';
+                a.click();
+                URL.revokeObjectURL(url);
+            }
+            
+            showNotification(message, type = 'warn', duration = 3000) {
+                this.dom.notificationMessage.textContent = message;
+                this.dom.notification.classList.remove('bg-primary', 'bg-danger', 'bg-yellow-500');
+                let bgColor = 'bg-yellow-500';
+                if(type === 'error') bgColor = 'bg-danger';
+                if(type === 'success') bgColor = 'bg-primary';
+                this.dom.notification.classList.add(bgColor);
+                this.dom.notification.classList.remove('opacity-0', 'translate-y-24');
+                setTimeout(() => {
+                    this.dom.notification.classList.add('opacity-0', 'translate-y-24');
+                }, duration);
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            new App();
+        });
+    </script>
+</body>
+</html>
